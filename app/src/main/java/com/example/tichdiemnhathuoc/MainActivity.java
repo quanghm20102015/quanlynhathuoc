@@ -1,15 +1,23 @@
 package com.example.tichdiemnhathuoc;
 
+import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Color;
+import android.icu.text.SimpleDateFormat;
 import android.net.Uri;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.MenuItemCompat;
@@ -17,6 +25,11 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import android.database.sqlite.SQLiteDatabase;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -35,6 +48,13 @@ import com.example.tichdiemnhathuoc.Object.DonHang;
 import com.example.tichdiemnhathuoc.Object.KhachHang;
 import com.example.tichdiemnhathuoc.Object.LichSuDungDiem;
 
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -43,12 +63,13 @@ import java.util.Map;
 import java.util.logging.Logger;
 import android.widget.AdapterView;
 import android.widget.SimpleAdapter;
-import android.widget.Toolbar;
+//import android.widget.Toolbar;
+import androidx.appcompat.widget.Toolbar;
 
 
 public class MainActivity extends AppCompatActivity {
     private DBHandler dbHandler;
-    private Toolbar toolbar;
+//    private Toolbar toolbar;
     private SQLiteDatabase database;
     TextView textViewTongDiemKH, textViewTongDiem;
     EditText editTextSDT, editTextTenKH, editTextLoaiThuoc, editTextSoTienDongHang, editTextDiemTruLuu;
@@ -61,24 +82,53 @@ public class MainActivity extends AppCompatActivity {
     long idKhachHang = 0;
     long diemTruMax = 0;
     Integer[] danhSachDiem = { 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000};
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.option_menu,menu);
-        MenuItem menuItem = menu.findItem(R.id.item1);
-        SearchView searchView = (SearchView) MenuItemCompat.getActionView(menuItem);
-        return super.onCreateOptionsMenu(menu);
+    private InputStream inputStream;
 
-    }
+//    @Override
+//    public boolean onOptionsItemSelected(MenuItem item) {
+//        // Handle item selection
+//        switch (item.getItemId()) {
+//            case R.id.item1:
+//                //addSomething();
+//                return true;
+//            case R.id.item2:
+//                //startSettings();
+//                return true;
+//            default:
+//                return super.onOptionsItemSelected(item);
+//        }
+//    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         try {
             super.onCreate(savedInstanceState);
+//            setContentView(R.layout.main);
+
+//            Toolbar myToolbar = (Toolbar) findViewById(R.id.my_toolbar);
+//            setSupportActionBar(myToolbar);
+//            myToolbar.showOverflowMenu();
+
+            pickFileLauncher = registerForActivityResult(
+                    new ActivityResultContracts.GetContent(),
+                    new ActivityResultCallback<Uri>() {
+                        @Override
+                        public void onActivityResult(Uri uri) {
+                            // Handle the returned Uri here
+                            if (uri != null) {
+                                handleSelectedFileUri(uri);
+                            }
+                        }
+                    }
+            );
+
             dbHandler = new DBHandler(this);
             database = dbHandler.getWritableDatabase();
 //            dbHandler.onCreate(database);
 //            dbHandler.onUpgrade(database, 1, 2);
             EdgeToEdge.enable(this);
             setContentView(R.layout.activity_main);
+//            setContentView(R.layout.main);
 
             ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -152,6 +202,71 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ex){
             System.out.println(ex);
         }
+    }
+
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.option_menu, menu);
+        return true;
+    }
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        // Handle item selection
+        int id = item.getItemId();
+        if (id == R.id.action_settings) {
+            // Handle search action
+            return true;
+        } else if (id == R.id.action_search) {
+            // Handle settings action
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void alertDialogBackup() {
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this);
+        dialog.setMessage("Bạn có chắc chắn muốn thực hiện?");
+        dialog.setTitle("Sao lưu dữ liệu");
+        dialog.setPositiveButton("Có",
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog,
+                                        int which) {
+//                        Toast.makeText(getApplicationContext(),"Yes is clicked",Toast.LENGTH_LONG).show();
+                        exportDB();
+//                        Toast.makeText(getApplicationContext(),"Yes is clicked",Toast.LENGTH_LONG).show();
+                    }
+                });
+        dialog.setNegativeButton("Không",new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+//                Toast.makeText(getApplicationContext(),"cancel is clicked",Toast.LENGTH_LONG).show();
+            }
+        });
+        AlertDialog alertDialog=dialog.create();
+        alertDialog.show();
+    }
+
+
+    private void alertDialogRestore() {
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this);
+        dialog.setMessage("Bạn có chắc chắn muốn phục hồi dữ liệu? Nếu thực hiện dữ liệu hiện tại của bạn sẽ bị mất");
+        dialog.setTitle("Phục hồi dữ liệu");
+        dialog.setPositiveButton("Có",
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog,
+                                        int which) {
+                        chooseFile();
+                    }
+                });
+        dialog.setNegativeButton("Không",new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+//                Toast.makeText(getApplicationContext(),"cancel is clicked",Toast.LENGTH_LONG).show();
+            }
+        });
+        AlertDialog alertDialog=dialog.create();
+        alertDialog.show();
     }
 
     private void setMauDiem(long diemKhachHang){
@@ -394,4 +509,156 @@ public class MainActivity extends AppCompatActivity {
 
         }
     }
+
+    private final String folderSD = Environment.getExternalStorageDirectory() + "/Download";
+
+    private final String dataName = "schoolManager";
+    private final String dataPath = "//data//com.example.tichdiemnhathuoc//databases//";
+    private final String data = dataPath + dataName;
+    private void createFolder() {
+        File sd = new File(folderSD);
+        if (!sd.exists()) {
+            sd.mkdir();
+            System.out.println("create folder");
+        } else {
+            System.out.println("exits");
+        }
+    }
+
+    /**
+     * Copy database to sd card
+     * name of file = database name + time when copy
+     * When finish, we call onFinishExport method to send notify for activity
+     */
+    public void exportDB() {
+
+        String error = null;
+        try {
+
+            createFolder();
+
+            File sd = new File(folderSD);
+
+            if (sd.canWrite()) {
+
+                SimpleDateFormat formatTime = new SimpleDateFormat("yyyy_MM_dd__HH_mm_ss");
+                String backupDBPath = dataName + "_" + formatTime.format(new Date());
+
+                File currentDB = new File(Environment.getDataDirectory(), data);
+                File backupDB = new File(sd, backupDBPath);
+
+                if (currentDB.exists()) {
+                    FileChannel src = new FileInputStream(currentDB).getChannel();
+                    FileChannel dst = new FileOutputStream(backupDB).getChannel();
+                    dst.transferFrom(src, 0, src.size());
+                    src.close();
+                    dst.close();
+                    Toast.makeText(this, "Sao lưu dữ liệu thành công", Toast.LENGTH_SHORT).show();
+
+                } else {
+                    System.out.println("db not exist");
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            error = "Error backup";
+        }
+    }
+
+    private static final int PICK_FILE_REQUEST_CODE = 42;
+
+    public void chooseFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*"); // Filter for all file types
+        startActivityForResult(intent, PICK_FILE_REQUEST_CODE);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == PICK_FILE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
+            if (data != null) {
+                Uri uri = data.getData();
+                // Use the uri to get the FileChannel (Step 3)
+                openFileChannel(uri);
+            }
+        }
+    }
+
+    public void openFileChannel(Uri uri) {
+        if (uri == null) return;
+
+        try {
+            // Use "rw" for read/write access, "r" for read-only
+            ParcelFileDescriptor parcelFileDescriptor = getContentResolver().openFileDescriptor(uri, "rw");
+
+            if (parcelFileDescriptor != null) {
+                FileDescriptor fileDescriptor = parcelFileDescriptor.getFileDescriptor();
+                // Create a FileInputStream (or FileOutputStream if writing)
+                FileInputStream fileInputStream = new FileInputStream(fileDescriptor);
+                FileChannel fileChannel = fileInputStream.getChannel();
+
+                importDB(fileChannel);
+                // Use the FileChannel for NIO operations
+                // For example, reading into a ByteBuffer
+
+                // IMPORTANT: The ParcelFileDescriptor must remain open as long as the FileChannel is in use.
+                // Remember to close resources when finished:
+                // fileChannel.close();
+                // fileInputStream.close();
+                // parcelFileDescriptor.close();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private ActivityResultLauncher<String> pickFileLauncher;
+
+    public void handleSelectedFileUri(Uri uri) {
+        try {
+            InputStream inputStream = getContentResolver().openInputStream(uri);
+            if (inputStream != null) {
+                //mportDB(inputStream);
+                // Use the inputStream to read the file data
+                // Example: read into a buffer, or process line by line
+                // ... (e.g., copy to a local file or upload)
+                inputStream.close();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            Log.e("FilePicker", "Error reading file", e);
+        }
+    }
+
+    public void importDB(FileChannel fileChannel) {
+
+        try {
+            File currentDB = new File(Environment.getDataDirectory(), data);//vi tri file database hien tai
+
+            if (currentDB.exists()) {
+                FileChannel dst = new FileOutputStream(currentDB).getChannel();
+                dst.transferFrom(fileChannel, 0, fileChannel.size());
+                fileChannel.close();
+                dst.close();
+                Toast.makeText(this, "Thêm dữ liệu thành công", Toast.LENGTH_SHORT).show();
+            } else {
+                System.out.println("db not exist");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void buttonBackup(View view){
+//        exportDB();
+        alertDialogBackup();
+    }
+    public void buttonRestore(View view){
+//        chooseFile();
+        alertDialogRestore();
+    }
+
 }

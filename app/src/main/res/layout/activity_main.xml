@@ -8,7 +8,48 @@
     android:orientation="vertical"
     android:layout_margin="50px"
     tools:context=".MainActivity" >
+    <!--    <include-->
+<!--        android:id="@+id/my_toolbar"-->
+<!--        layout="@layout/toolbar" />-->
+<!--    <androidx.appcompat.widget.Toolbar-->
+<!--        android:id="@+id/my_toolbar"-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="?attr/actionBarSize"-->
+<!--        android:background="?attr/colorPrimary"-->
+<!--        android:elevation="4dp"-->
+<!--        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"-->
+<!--        app:popupTheme="@style/ThemeOverlay.AppCompat.Light" />-->
+    <TableLayout
+        android:layout_width="match_parent"
+        android:layout_height="59dp">
 
+
+        <TableLayout
+            android:layout_width="match_parent"
+            android:layout_height="59dp">
+
+            <TableRow
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <Button
+                    android:id="@+id/btBackup"
+                    android:layout_width="90dp"
+                    android:layout_height="wrap_content"
+                    android:onClick="buttonBackup"
+                    android:text="Sao lưu" />
+
+                <Button
+                    android:id="@+id/btRestore"
+                    android:layout_width="90dp"
+                    android:layout_height="wrap_content"
+                    android:onClick="buttonRestore"
+                    android:text="Phục hồi" />
+            </TableRow>
+
+        </TableLayout>
+
+    </TableLayout>
     <TextView
         android:id="@+id/textView3"
         android:layout_width="match_parent"
@@ -121,19 +162,16 @@
                 android:textColor="#ff0000"
                 android:textSize="50sp" />
 
-            <Button
-                android:id="@+id/btDSKH"
-                android:layout_width="85dp"
-                android:layout_height="wrap_content"
-                android:background="@color/design_default_color_error"
-                android:onClick="buttonDSKH"
-                android:text="DSKH" />
+<!--            <Button-->
+<!--                android:id="@+id/btDSKH"-->
+<!--                android:layout_width="85dp"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:onClick="buttonDSKH"-->
+<!--                android:text="DSKH" />-->
 
         </TableRow>
 
     </TableLayout>
-
-
 
     <Button
         android:id="@+id/btLuu"
@@ -142,7 +180,8 @@
         android:text="Tích điểm"
         android:textSize="50px"
         android:onClick="buttonLuu"
-        android:background="@color/design_default_color_error"
+        android:background="@color/button"
+        android:textColor="@android:color/white"
         />
 
     <LinearLayout
